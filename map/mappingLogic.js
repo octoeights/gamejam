@@ -1,0 +1,322 @@
+import { tileBounds, city, TILE_SIZE, MIN_TILE_ZOOM, MAX_TILE_ZOOM, MAX_TOTAL_SCALE, ZOOM_STEP, camera, tileCache, drag } from "./mappingInfo.js";
+import { drawBusStops } from "./stopsLayer.js";
+import { findClickedStop } from "./stopInteraction.js";
+import { drawRouteJoints } from "./routesLayer.js";
+import { canBuyStop, buyStop, getStopPrice } from "../game/stopPurchase.js";
+import { gameState } from "../game/gameState.js";
+
+let selectedStop = null;
+let pointerStart = null;
+
+const canvas = document.getElementById("canvasOverlay");
+const ctx = canvas.getContext("2d");
+let baseScale = 1;
+
+function getScale() {
+    return baseScale * camera.zoom;
+}
+
+function getTile(z, x, y) {
+    const key = `${z}/${x}/${y}`;
+
+    if (!tileCache[key]) {
+        const img = new Image();
+        img.onload = drawMap;
+        img.onerror = () => console.warn("Nie udało się wczytać:", key);
+        img.src = `map/tiles/${z}/${x}/${y}.png`;
+        tileCache[key] = img;
+    }
+
+    return tileCache[key];
+}
+
+function limitZoom() {
+    const maxZoom = MAX_TOTAL_SCALE / baseScale;
+    camera.zoom = Math.max(1, Math.min(camera.zoom, maxZoom));
+}
+
+function limitCamera() {
+    const scale = getScale();
+    const halfWidth  = window.innerWidth  / (2 * scale);
+    const halfHeight = window.innerHeight / (2 * scale);
+
+    if (halfWidth * 2 >= city.width) {
+        camera.x = city.centerX;
+    } else {
+        camera.x = Math.max(city.left + halfWidth, Math.min(camera.x, city.right - halfWidth));
+    }
+
+    if (halfHeight * 2 >= city.height) {
+        camera.y = city.centerY;
+    } else {
+        camera.y = Math.max(city.top + halfHeight, Math.min(camera.y, city.bottom - halfHeight));
+    }
+}
+
+function getTileZoomLevel() {
+    const dpr = window.devicePixelRatio || 1;
+    const level = Math.floor(MIN_TILE_ZOOM + Math.log2(getScale() * dpr));
+    return Math.max(MIN_TILE_ZOOM, Math.min(MAX_TILE_ZOOM, level));
+}
+
+function drawTile(img, x, y, tileSize, width, height) {
+    const scale = getScale();
+    const screenTileSize = tileSize * scale;
+
+    const screenX = (x * tileSize - camera.x) * scale + width / 2;
+    const screenY = (y * tileSize - camera.y) * scale + height / 2;
+
+    const drawX = Math.floor(screenX);
+    const drawY = Math.floor(screenY);
+    const drawW = Math.ceil(screenX + screenTileSize) - drawX;
+    const drawH = Math.ceil(screenY + screenTileSize) - drawY;
+
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+}
+
+export function drawMap() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const scale = getScale();
+
+    ctx.clearRect(0, 0, width, height);
+
+    const zoomLevel = getTileZoomLevel();
+    const tileSize = TILE_SIZE * Math.pow(2, MIN_TILE_ZOOM - zoomLevel);
+    const bounds = tileBounds[zoomLevel];
+
+    const viewLeft   = camera.x - width  / (2 * scale);
+    const viewRight  = camera.x + width  / (2 * scale);
+    const viewTop    = camera.y - height / (2 * scale);
+    const viewBottom = camera.y + height / (2 * scale);
+
+    const firstX = Math.max(Math.floor(viewLeft / tileSize),   bounds.minX);
+    const lastX  = Math.min(Math.floor(viewRight / tileSize),  bounds.maxX);
+    const firstY = Math.max(Math.floor(viewTop / tileSize),    bounds.minY);
+    const lastY  = Math.min(Math.floor(viewBottom / tileSize), bounds.maxY);
+
+    for (let x = firstX; x <= lastX; x++) {
+        for (let y = firstY; y <= lastY; y++) {
+            const img = getTile(zoomLevel, x, y);
+
+            if (img.complete && img.naturalWidth) {
+                drawTile(img, x, y, tileSize, width, height);
+            }
+        }
+    }
+    drawRouteJoints(ctx, camera, scale, width, height);
+    drawBusStops(ctx, camera, scale, width, height);
+    drawSelectedStop();
+}
+
+export function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    baseScale = Math.min(width / city.width, height / city.height);
+
+    limitZoom();
+    limitCamera();
+    drawMap();
+}
+
+export function startDrag(e) {
+    drag.active = true;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+
+    pointerStart = {
+        x: e.clientX,
+        y: e.clientY
+    };
+
+    canvas.setPointerCapture(e.pointerId);
+}
+
+export function moveDrag(e) {
+    if (!drag.active) return;
+
+    const scale = getScale();
+
+    camera.x -= (e.clientX - drag.lastX) / scale;
+    camera.y -= (e.clientY - drag.lastY) / scale;
+
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+
+    limitCamera();
+    drawMap();
+}
+
+export function stopDrag(e) {
+    if (!drag.active) return;
+
+    const moved = pointerStart ? Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 5 : true;
+
+    drag.active = false;
+    pointerStart = null;
+
+    if (!moved) {
+        const rect = canvas.getBoundingClientRect();
+
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+
+        if (selectedStop) {
+            const buttonX = 36;
+            const buttonY = 165;
+            const buttonWidth = 180;
+            const buttonHeight = 35;
+
+            if (
+                mouseX >= buttonX &&
+                mouseX <= buttonX + buttonWidth &&
+                mouseY >= buttonY &&
+                mouseY <= buttonY + buttonHeight
+            ) {
+                if (buyStop(selectedStop.id)) {
+                    drawMap();
+                }
+
+                return;
+            }
+        }
+
+        selectedStop = findClickedStop(
+            mouseX,
+            mouseY,
+            camera,
+            getScale(),
+            window.innerWidth,
+            window.innerHeight
+        );
+
+        drawMap();
+    }
+}
+
+function zoomAt(mouseX, mouseY, zoomIn) {
+    const halfWidth  = window.innerWidth  / 2;
+    const halfHeight = window.innerHeight / 2;
+
+    const oldScale = getScale();
+    const mapX = camera.x + (mouseX - halfWidth)  / oldScale;
+    const mapY = camera.y + (mouseY - halfHeight) / oldScale;
+
+    camera.zoom *= zoomIn ? ZOOM_STEP : 1 / ZOOM_STEP;
+    limitZoom();
+
+    const newScale = getScale();
+    camera.x = mapX - (mouseX - halfWidth)  / newScale;
+    camera.y = mapY - (mouseY - halfHeight) / newScale;
+
+    limitCamera();
+    drawMap();
+}
+
+export function handleWheel(e) {
+    e.preventDefault();
+
+    const rect = canvas.getBoundingClientRect();
+    zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0);
+}
+
+function drawSelectedStop() {
+    if (!selectedStop) return;
+
+    const padding = 16;
+    const boxWidth = 380;
+    const boxHeight = 195;
+
+    const x = 20;
+    const y = 20;
+
+    ctx.fillStyle = "#ffffffc5";
+    ctx.strokeStyle = "#333333";
+    ctx.lineWidth = 1;
+
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxWidth, boxHeight, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#000000";
+    ctx.font = "bold 17px Arial";
+    
+    ctx.fillText(selectedStop.name, x / 2 + padding, y + 28);
+
+    ctx.font = "13px Arial";
+    ctx.fillStyle = "#272727";
+    ctx.fillText(
+        `Dzielnica: ${selectedStop.district}`,
+        x / 2 + padding,
+        y + 55
+    );
+
+    ctx.fillStyle = "#888888";
+    ctx.fillText(
+        `${selectedStop.lat}, ${selectedStop.lon}`,
+        x / 2 + padding,
+        y + 80
+    );
+
+    ctx.fillStyle = "#272727";
+    ctx.fillText(
+        `Linie: ${selectedStop.lines.join(", ")}`,
+        x / 2 + padding,
+        y + 105
+    );
+
+    ctx.fillText(
+        `ID przystanku: ${selectedStop.id}`,
+        x / 2 + padding,
+        y + 130
+    );
+
+    drawPurchaseButton(x, y + 145);
+}
+
+function drawPurchaseButton(x, y) {
+    const width = 180;
+    const height = 35;
+
+    const stopId = selectedStop.id;
+    const purchased = gameState.purchasedStops.has(stopId);
+    const available = canBuyStop(stopId);
+    const price = getStopPrice(stopId);
+
+    ctx.fillStyle = purchased
+        ? "#16a34a"
+        : available && gameState.money >= price
+            ? "#2563eb"
+            : "#888888";
+
+    ctx.beginPath();
+    ctx.roundRect(x + 16, y, width, height, 7);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "center";
+
+    let text;
+
+    if (purchased) {
+        text = "Zakupiono";
+    } else if (!available) {
+        text = "Brak połączenia";
+    } else if (gameState.money < price) {
+        text = "Za mało pieniędzy";
+    } else {
+        text = `Kup za ${price} zł`;
+    }
+
+    ctx.fillText(text, x + 16 + width / 2, y + 22);
+
+    ctx.textAlign = "left";
+}

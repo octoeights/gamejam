@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChoRzów</title>
+    <link rel="icon" type="image/png" href="/game/icon/favicon.png">
+    <style>
+        *{
+            box-sizing: border-box; 
+        }
+
+        canvas{
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+        }
+
+        body{
+            overflow: hidden;
+            padding: 0;
+            margin: 0;
+            background-color: black;
+        }
+
+        .bus-lines-toggle {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+
+            padding: 14px 28px;
+            border: none;
+            border-radius: 12px;
+
+            background: #e53935;
+            color: white;
+
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+
+            box-shadow: 0 4px 12px #0005;
+        }
+
+        .bus-lines-toggle:hover {
+            background: #c62828;
+        }
+
+
+        .bus-lines-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .bus-lines-modal[hidden] {
+            display: none !important;
+        }
+
+        .bus-lines-backdrop {
+            position: absolute;
+            inset: 0;
+            background: #0009;
+        }
+
+
+        .bus-lines-window {
+            position: relative;
+
+            width: min(600px, 90%);
+            max-height: 80vh;
+
+            overflow-y: auto;
+
+            padding: 20px;
+            border-radius: 16px;
+
+            background: #222;
+            color: white;
+
+            box-shadow: 0 8px 30px #0008;
+        }
+
+
+        .bus-lines-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+
+            margin-bottom: 20px;
+        }
+
+        .bus-lines-header h2 {
+            margin: 0;
+        }
+
+        .bus-lines-close {
+            border: none;
+            background: transparent;
+            color: white;
+
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+
+        .bus-lines-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+
+        .bus-line {
+            padding: 15px;
+            border-radius: 10px;
+
+            background: #333;
+        }
+
+        .bus-line h3 {
+            margin-top: 0;
+            margin-bottom: 8px;
+        }
+
+        .bus-line p {
+            margin: 5px 0;
+            color: #ccc;
+        }
+
+
+        .bus-line button {
+            margin-top: 10px;
+            padding: 9px 16px;
+
+            border: none;
+            border-radius: 8px;
+
+            background: #43a047;
+            color: white;
+
+            cursor: pointer;
+        }
+
+        .bus-line button:hover:not(:disabled) {
+            background: #2e7d32;
+        }
+
+        .bus-line button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    
+    <canvas id="canvasOverlay"></canvas>
+
+    <button id="busLinesToggle" class="bus-lines-toggle">
+    🚌 Linie autobusowe
+    </button>
+
+    <div id="busLinesModal" class="bus-lines-modal" hidden>
+
+    <div class="bus-lines-backdrop"></div>
+
+    <div class="bus-lines-window">
+
+        <div class="bus-lines-header">
+            <h2>Linie autobusowe</h2>
+
+            <button id="busLinesClose" class="bus-lines-close">
+                ✕
+            </button>
+        </div>
+
+        <div id="busLinesList" class="bus-lines-list">
+        </div>
+
+        </div>
+    </div>
+    
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>

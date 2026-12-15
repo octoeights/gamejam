@@ -1,0 +1,2 @@
+feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_contact_email,feed_version
+"GZM ZTM","https://otwartedane.metropoliagzm.pl/dataset/rozklady-jazdy-i-lokalizacja-przystankow-gtfs-wersja-rozszerzona","pl","20261219","20261223","kancelaria@metropoliaztm.pl","schedule_ZTM_2026.12.03_12099_0208"
