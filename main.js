@@ -8,7 +8,9 @@ import { startPassiveIncome } from "./game/passiveIncome.js";
 import { initNotification } from "./game/notification.js";
 import { initGameReset } from "./game/gameReset.js";
 import "./game/tutorial.js";
+import { gameState } from "./game/gameState.js";
 
+window.gameState = gameState;
 
 
 let lastFrame = performance.now();
@@ -35,7 +37,7 @@ canvas.addEventListener("pointercancel", stopDrag);
 canvas.addEventListener("wheel", handleWheel, { passive: false });
 window.addEventListener("resize", resizeCanvas);
 
-console.log("dobranocpapa ~ 06.12.2026");
+
 
 initNotification();
 initGameReset();

@@ -20,10 +20,10 @@ export function drawBusStops(ctx, camera, scale, width, height){
 
             const built = gameState.purchasedStops.has(id);
             
-            ctx.fillStyle = "#e5383549";
+            ctx.fillStyle = "#585858";
             ctx.fill();
             ctx.lineWidth = 2;
-            ctx.strokeStyle = "#ffffff49";
+            ctx.strokeStyle = "#ffffff";
             ctx.stroke(); 
 
             if(built){

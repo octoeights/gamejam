@@ -3,6 +3,7 @@ import { geographicalCoordinatesToDigitalMap } from "./coordinates.js";
 
 export function findClickedStop(mouseX, mouseY, camera, scale, width, height) {
     for (const [districtName, district] of Object.entries(busStops)) {
+        if (!gameState.unlockedDistricts.has(districtName)) continue;
         for (const [id, stop] of Object.entries(district)) {
             if (id === "minimalCost") continue;
 
