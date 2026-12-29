@@ -1,5 +1,6 @@
 import { busStops } from "../data/busStops.js";
 import { geographicalCoordinatesToDigitalMap } from "./coordinates.js";
+import { gameState } from "../game/gameState.js";
 
 export function findClickedStop(mouseX, mouseY, camera, scale, width, height) {
     for (const [districtName, district] of Object.entries(busStops)) {
