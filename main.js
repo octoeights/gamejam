@@ -8,9 +8,6 @@ import { startPassiveIncome } from "./game/passiveIncome.js";
 import { initNotification } from "./game/notification.js";
 import { initGameReset } from "./game/gameReset.js";
 import "./game/tutorial.js";
-import { gameState } from "./game/gameState.js";
-
-window.gameState = gameState;
 
 
 let lastFrame = performance.now();
