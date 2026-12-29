@@ -22,16 +22,15 @@ export function getMaxBuses(purchasedStopsCount) {
 
 export function getLineBusInfo(lineId) {
     const purchasedStops = getLineStopCount(lineId);
-
     const maxBuses = getMaxBuses(purchasedStops);
-
-    const ownedBuses =
-        gameState.busesByLine[lineId]?.length ?? 0;
+    const ownedBuses = gameState.busesByLine[lineId]?.length ?? 0;
+    const purchased = gameState.purchasedLines.has(lineId);
 
     return {
         purchasedStops,
         maxBuses,
         ownedBuses,
+        purchased,
         canBuy: ownedBuses < maxBuses
     };
 }

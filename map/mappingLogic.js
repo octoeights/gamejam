@@ -4,9 +4,12 @@ import { findClickedStop } from "./stopInteraction.js";
 import { drawRouteJoints } from "./routesLayer.js";
 import { canBuyStop, buyStop, getStopPrice } from "../game/stopPurchase.js";
 import { gameState } from "../game/gameState.js";
+import { drawBuses } from "../game/busSimulation.js";
+import { geographicalCoordinatesToDigitalMap } from "./coordinates.js";
 
 let selectedStop = null;
 let pointerStart = null;
+let purchaseButtonBounds = null;
 
 const canvas = document.getElementById("canvasOverlay");
 const ctx = canvas.getContext("2d");
@@ -106,6 +109,7 @@ export function drawMap() {
     }
     drawRouteJoints(ctx, camera, scale, width, height);
     drawBusStops(ctx, camera, scale, width, height);
+    drawBuses(ctx, camera, scale, width, height);
     drawSelectedStop();
 }
 
@@ -167,17 +171,14 @@ export function stopDrag(e) {
         const mouseX = e.clientX - rect.left;
         const mouseY = e.clientY - rect.top;
 
-        if (selectedStop) {
-            const buttonX = 36;
-            const buttonY = 165;
-            const buttonWidth = 180;
-            const buttonHeight = 35;
+        if (selectedStop && purchaseButtonBounds) {
+            const b = purchaseButtonBounds;
 
             if (
-                mouseX >= buttonX &&
-                mouseX <= buttonX + buttonWidth &&
-                mouseY >= buttonY &&
-                mouseY <= buttonY + buttonHeight
+                mouseX >= b.x &&
+                mouseX <= b.x + b.width &&
+                mouseY >= b.y &&
+                mouseY <= b.y + b.height
             ) {
                 if (buyStop(selectedStop.id)) {
                     drawMap();
@@ -226,15 +227,48 @@ export function handleWheel(e) {
     zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0);
 }
 
+function drawWrappedText(text, x, y, maxWidth, lineHeight) {
+    const words = text.split(" ");
+    let line = "";
+
+    for (const word of words) {
+        const testLine = line ? `${line} ${word}` : word;
+
+        if (ctx.measureText(testLine).width > maxWidth && line) {
+            ctx.fillText(line, x, y);
+            line = word;
+            y += lineHeight;
+        } else {
+            line = testLine;
+        }
+    }
+
+    if (line) {
+        ctx.fillText(line, x, y);
+    }
+}
+
 function drawSelectedStop() {
     if (!selectedStop) return;
 
     const padding = 16;
     const boxWidth = 380;
-    const boxHeight = 195;
+    const boxHeight = 180;
 
-    const x = 20;
-    const y = 20;
+    const scale = getScale();
+
+    
+    const position = geographicalCoordinatesToDigitalMap(
+        selectedStop.lat,
+        selectedStop.lon
+    );
+
+    const stopX = (position.x - camera.x) * scale + window.innerWidth / 2;
+    const stopY = (position.y - camera.y) * scale + window.innerHeight / 2;
+
+    
+    const x = stopX - boxWidth / 2;
+    const y = stopY - boxHeight - 20;
 
     ctx.fillStyle = "#ffffffc5";
     ctx.strokeStyle = "#333333";
@@ -247,41 +281,44 @@ function drawSelectedStop() {
 
     ctx.fillStyle = "#000000";
     ctx.font = "bold 17px Arial";
-    
-    ctx.fillText(selectedStop.name, x / 2 + padding, y + 28);
+
+    ctx.fillText(selectedStop.name, x + padding, y + 28);
 
     ctx.font = "13px Arial";
     ctx.fillStyle = "#272727";
     ctx.fillText(
         `Dzielnica: ${selectedStop.district}`,
-        x / 2 + padding,
+        x + padding,
         y + 55
     );
 
     ctx.fillStyle = "#888888";
     ctx.fillText(
         `${selectedStop.lat}, ${selectedStop.lon}`,
-        x / 2 + padding,
+        x + padding,
         y + 80
     );
 
     ctx.fillStyle = "#272727";
-    ctx.fillText(
+    drawWrappedText(
         `Linie: ${selectedStop.lines.join(", ")}`,
-        x / 2 + padding,
-        y + 105
+        x + padding,
+        y + 105,
+        boxWidth - padding * 2,
+        17
     );
 
-    ctx.fillText(
-        `ID przystanku: ${selectedStop.id}`,
-        x / 2 + padding,
-        y + 130
-    );
-
-    drawPurchaseButton(x, y + 145);
+    drawPurchaseButton(x, y + 135);
 }
 
 function drawPurchaseButton(x, y) {
+    purchaseButtonBounds = {
+        x: x + 16,
+        y: y,
+        width: 180,
+        height: 35
+    };
+
     const width = 180;
     const height = 35;
 

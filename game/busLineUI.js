@@ -1,6 +1,7 @@
+
 import { getAvailableBusLines } from "./busLineAvailability.js";
-import { buyBus } from "./busPurchase.js";
-import { saveAllData } from "./localstorage.js";
+import { buyBus, buyLine, getBusPrice, getLinePrice } from "./busPurchase.js";
+import { gameState } from "./gameState.js";
 
 const modal = document.getElementById("busLinesModal");
 const container = document.getElementById("busLinesList");
@@ -10,43 +11,37 @@ export function renderBusLines() {
 
     const lines = getAvailableBusLines();
 
-    if (lines.length === 0) {
-        container.textContent =
-            "Nie masz jeszcze dostępnych linii autobusowych.";
+    if (!lines.length) {
+        container.textContent = "Nie masz jeszcze dostępnych linii autobusowych.";
         return;
     }
 
     for (const line of lines) {
-        const element = document.createElement("div");
+        const purchased = gameState.purchasedLines.has(line.id);
+        const price = purchased
+            ? getBusPrice(line.id)
+            : getLinePrice(line.id);
 
+        const element = document.createElement("div");
         element.className = "bus-line";
 
         element.innerHTML = `
             <h3>Linia ${line.id}</h3>
-
             <p>${line.normalName}</p>
             <p>${line.reversedName}</p>
-
-            <p>
-                Autobusy: ${line.ownedBuses}/${line.maxBuses}
-            </p>
-
-            <p>
-                Kupione przystanki: ${line.purchasedStops}
-            </p>
-
-            <button ${line.canBuy ? "" : "disabled"}>
-                Kup autobus (500)
+            <p>Kupione przystanki: ${line.purchasedStops}</p>
+            <p>Autobusy: ${line.ownedBuses}/${line.maxBuses}</p>
+            <button ${purchased && !line.canBuy ? "disabled" : ""}>
+                ${purchased && !line.canBuy ? "maksymalna ilość autobusów" : `${purchased ? "Kup autobus" : "Kup linię"} (${price} zł)`}
             </button>
         `;
 
-        const button = element.querySelector("button");
+        element.querySelector("button").addEventListener("click", () => {
+            const success = purchased
+                ? buyBus(line.id)
+                : buyLine(line.id);
 
-        button.addEventListener("click", () => {
-            if (buyBus(line.id)) {
-                saveAllData();
-                renderBusLines();
-            }
+            if (success) renderBusLines();
         });
 
         container.appendChild(element);
@@ -63,15 +58,12 @@ export function closeBusLines() {
 }
 
 export function initBusLinesUI() {
-    document
-        .getElementById("busLinesToggle")
+    document.getElementById("busLinesToggle")
         .addEventListener("click", openBusLines);
 
-    document
-        .getElementById("busLinesClose")
+    document.getElementById("busLinesClose")
         .addEventListener("click", closeBusLines);
 
-    modal
-        .querySelector(".bus-lines-backdrop")
+    modal.querySelector(".bus-lines-backdrop")
         .addEventListener("click", closeBusLines);
 }

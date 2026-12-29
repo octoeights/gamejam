@@ -1,9 +1,12 @@
 export const gameState = {
-    money: 25000,
+    money: 20000,
 
     purchasedStops: new Set(["13"]),
+    purchasedLines: new Set(),
+
     unlockedDistricts: new Set(["Chorzów Batory"]),
-    districtsToUnlock: ["Centrum", "Chorzów Stary", "Chorzów II", "Park Śląski (WPKiW)"],
+
+    districtsToUnlock: [ "Centrum", "Chorzów II", "Chorzów Stary", "Park Śląski (WPKiW)" ],
 
     busesByLine: {}
-}
+};

@@ -2,6 +2,10 @@ import { busStops } from "../data/busStops.js";
 import { gameState } from "./gameState.js";
 import { saveAllData } from "./localstorage.js";
 import { renderBusLines } from "./busLineUI.js";
+import { updateMoneyDisplay } from "./moneyManagement.js";
+import { economyConfig, roundPrice } from "./economyConfig.js";
+import { showNotification } from "./notification.js";
+import { checkGameCompletion } from "./gameCompletion.js";
 
 export function getStopById(id) {
     for (const district of Object.values(busStops)) {
@@ -41,9 +45,13 @@ export function checkDistrictUnlock(districtName){
 
     const nextDistrict = gameState.districtsToUnlock.shift();
 
-    if(nextDistrict){
+    if (nextDistrict) {
         gameState.unlockedDistricts.add(nextDistrict);
-        console.log(`odblokowano dzielnicę: "${nextDistrict}"`)
+        saveAllData();
+
+        checkGameCompletion();
+
+        showNotification(`Odblokowano nową dzielnicę: ${nextDistrict}!`);
     }
 }
 
@@ -78,14 +86,16 @@ export function buyStop(stopId) {
 
     if (!stop) return false;
 
-    const price = stop.price ?? 500;
+    const price = getStopPrice(stopId);
 
     if (gameState.money < price) {
         return false;
     }
 
     gameState.money -= price;
+    updateMoneyDisplay();
     gameState.purchasedStops.add(stopId);
+    checkGameCompletion();
     console.log(`zakupiono przystanek: "${getStopName(stopId)}"`)
     saveAllData(gameState);
     renderBusLines();
@@ -98,5 +108,16 @@ export function buyStop(stopId) {
 
 export function getStopPrice(stopId) {
     const stop = getStopById(stopId);
-    return stop?.price ?? 500;
+
+    if (!stop) return 0;
+
+    const districtName = getDistrictName(stopId);
+
+    const basePrice =
+        stop.price ?? economyConfig.stopBasePrice;
+
+    const multiplier =
+        economyConfig.districtStopMultipliers[districtName] ?? 1;
+
+    return roundPrice(basePrice * multiplier);
 }
