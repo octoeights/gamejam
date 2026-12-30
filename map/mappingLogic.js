@@ -10,6 +10,9 @@ import { geographicalCoordinatesToDigitalMap } from "./coordinates.js";
 let selectedStop = null;
 let pointerStart = null;
 let purchaseButtonBounds = null;
+let pointers = new Map();
+let lastPinchDistance = null;
+let lastPinchCenter = null;
 
 const canvas = document.getElementById("canvasOverlay");
 const ctx = canvas.getContext("2d");
@@ -17,6 +20,13 @@ let baseScale = 1;
 
 function getScale() {
     return baseScale * camera.zoom;
+}
+
+function getPointerDistance(p1, p2) {
+    return Math.hypot(
+        p2.x - p1.x,
+        p2.y - p1.y
+    );
 }
 
 function getTile(z, x, y) {
@@ -130,74 +140,145 @@ export function resizeCanvas() {
 }
 
 export function startDrag(e) {
-    drag.active = true;
-    drag.lastX = e.clientX;
-    drag.lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
 
-    pointerStart = {
+    pointers.set(e.pointerId, {
         x: e.clientX,
         y: e.clientY
-    };
+    });
 
-    canvas.setPointerCapture(e.pointerId);
+    if (pointers.size === 1) {
+        drag.active = true;
+
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+
+        pointerStart = {
+            x: e.clientX,
+            y: e.clientY
+        };
+    }
+
+    if (pointers.size === 2) {
+        lastPinchDistance = null;
+        pointerStart = null;
+    }
 }
 
 export function moveDrag(e) {
-    if (!drag.active) return;
+    if (!pointers.has(e.pointerId)) return;
 
-    const scale = getScale();
+    pointers.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY
+    });
 
-    camera.x -= (e.clientX - drag.lastX) / scale;
-    camera.y -= (e.clientY - drag.lastY) / scale;
+    const activePointers = [...pointers.values()];
 
-    drag.lastX = e.clientX;
-    drag.lastY = e.clientY;
+    if (activePointers.length === 1) {
+        const scale = getScale();
 
-    limitCamera();
+        camera.x -= (e.clientX - drag.lastX) / scale;
+        camera.y -= (e.clientY - drag.lastY) / scale;
+
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+
+        limitCamera();
+        drawMap();
+    }
+
+    if (activePointers.length === 2) {
+        const p1 = activePointers[0];
+        const p2 = activePointers[1];
+
+        const distance = getPointerDistance(p1, p2);
+
+        if (lastPinchDistance !== null) {
+            const centerX = (p1.x + p2.x) / 2;
+            const centerY = (p1.y + p2.y) / 2;
+
+            const rect = canvas.getBoundingClientRect();
+
+            const zoomIn = distance > lastPinchDistance;
+
+            zoomAt(
+                centerX - rect.left,
+                centerY - rect.top,
+                zoomIn
+            );
+        }
+
+        lastPinchDistance = distance;
+    }
+}
+
+function handleMapClick(e) {
+    const rect = canvas.getBoundingClientRect();
+
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    if (selectedStop && purchaseButtonBounds) {
+        const b = purchaseButtonBounds;
+
+        if (
+            mouseX >= b.x &&
+            mouseX <= b.x + b.width &&
+            mouseY >= b.y &&
+            mouseY <= b.y + b.height
+        ) {
+            if (buyStop(selectedStop.id)) {
+                drawMap();
+            }
+
+            return;
+        }
+    }
+
+    selectedStop = findClickedStop(
+        mouseX,
+        mouseY,
+        camera,
+        getScale(),
+        window.innerWidth,
+        window.innerHeight
+    );
+
     drawMap();
 }
 
 export function stopDrag(e) {
-    if (!drag.active) return;
+    if (!pointers.has(e.pointerId)) return;
 
-    const moved = pointerStart ? Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) > 5 : true;
+    const moved = pointerStart
+        ? Math.hypot(
+            e.clientX - pointerStart.x,
+            e.clientY - pointerStart.y
+        ) > 5
+        : true;
 
-    drag.active = false;
-    pointerStart = null;
+    const wasSinglePointer = pointers.size === 1;
 
-    if (!moved) {
-        const rect = canvas.getBoundingClientRect();
+    pointers.delete(e.pointerId);
 
-        const mouseX = e.clientX - rect.left;
-        const mouseY = e.clientY - rect.top;
+    if (pointers.size === 0) {
+        drag.active = false;
+        lastPinchDistance = null;
 
-        if (selectedStop && purchaseButtonBounds) {
-            const b = purchaseButtonBounds;
-
-            if (
-                mouseX >= b.x &&
-                mouseX <= b.x + b.width &&
-                mouseY >= b.y &&
-                mouseY <= b.y + b.height
-            ) {
-                if (buyStop(selectedStop.id)) {
-                    drawMap();
-                }
-
-                return;
-            }
+        if (wasSinglePointer && !moved) {
+            handleMapClick(e);
         }
 
-        selectedStop = findClickedStop(
-            mouseX,
-            mouseY,
-            camera,
-            getScale(),
-            window.innerWidth,
-            window.innerHeight
-        );
+        pointerStart = null;
+    } else {
+        pointerStart = null;
+        lastPinchDistance = null;
 
-        drawMap();
+        const remaining = [...pointers.values()][0];
+
+        drag.lastX = remaining.x;
+        drag.lastY = remaining.y;
     }
 }
 
