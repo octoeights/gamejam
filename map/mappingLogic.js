@@ -231,8 +231,8 @@ export function moveDrag(e) {
 function handleMapClick(e) {
     const rect = canvas.getBoundingClientRect();
 
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
+    const mouseX = (e.clientX - rect.left) * (window.innerWidth / rect.width);
+    const mouseY = (e.clientY - rect.top) * (window.innerHeight / rect.height);
 
     if (selectedStop && purchaseButtonBounds) {
         const b = purchaseButtonBounds;
