@@ -270,7 +270,6 @@ export function stopDrag(e) {
 
     if (
         e.type === "pointerup" &&
-        pointers.size === 1 &&
         gesture &&
         !gesture.multi &&
         gesture.pointerId === e.pointerId
@@ -280,7 +279,7 @@ export function stopDrag(e) {
             e.clientY - gesture.startY
         );
 
-        shouldClick = distance < 12;
+        shouldClick = distance < 20;
     }
 
     pointers.delete(e.pointerId);
