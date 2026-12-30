@@ -10,9 +10,11 @@ import { geographicalCoordinatesToDigitalMap } from "./coordinates.js";
 let selectedStop = null;
 let pointerStart = null;
 let purchaseButtonBounds = null;
+
 let pointers = new Map();
 let lastPinchDistance = null;
 let lastPinchCenter = null;
+let gesture = null;
 
 const canvas = document.getElementById("canvasOverlay");
 const ctx = canvas.getContext("2d");
@@ -148,25 +150,29 @@ export function startDrag(e) {
     });
 
     if (pointers.size === 1) {
-        drag.active = true;
+        gesture = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+            multi: false
+        };
 
         drag.lastX = e.clientX;
         drag.lastY = e.clientY;
-
-        pointerStart = {
-            x: e.clientX,
-            y: e.clientY
-        };
+        drag.active = true;
     }
 
     if (pointers.size === 2) {
+        gesture.multi = true;
         lastPinchDistance = null;
-        pointerStart = null;
     }
 }
 
 export function moveDrag(e) {
     if (!pointers.has(e.pointerId)) return;
+
+    const previous = pointers.get(e.pointerId);
 
     pointers.set(e.pointerId, {
         x: e.clientX,
@@ -178,11 +184,18 @@ export function moveDrag(e) {
     if (activePointers.length === 1) {
         const scale = getScale();
 
-        camera.x -= (e.clientX - drag.lastX) / scale;
-        camera.y -= (e.clientY - drag.lastY) / scale;
+        const dx = e.clientX - previous.x;
+        const dy = e.clientY - previous.y;
 
-        drag.lastX = e.clientX;
-        drag.lastY = e.clientY;
+        if (Math.hypot(
+            e.clientX - gesture.startX,
+            e.clientY - gesture.startY
+        ) > 5) {
+            gesture.moved = true;
+        }
+
+        camera.x -= dx / scale;
+        camera.y -= dy / scale;
 
         limitCamera();
         drawMap();
@@ -195,18 +208,20 @@ export function moveDrag(e) {
         const distance = getPointerDistance(p1, p2);
 
         if (lastPinchDistance !== null) {
-            const centerX = (p1.x + p2.x) / 2;
-            const centerY = (p1.y + p2.y) / 2;
-
             const rect = canvas.getBoundingClientRect();
 
-            const zoomIn = distance > lastPinchDistance;
+            const centerX =
+                (p1.x + p2.x) / 2 - rect.left;
 
-            zoomAt(
-                centerX - rect.left,
-                centerY - rect.top,
-                zoomIn
+            const centerY =
+                (p1.y + p2.y) / 2 - rect.top;
+
+            const zoomFactor = Math.pow(
+                distance / lastPinchDistance,
+                0.5
             );
+
+            zoomAt(centerX, centerY, zoomFactor);
         }
 
         lastPinchDistance = distance;
@@ -251,14 +266,13 @@ function handleMapClick(e) {
 export function stopDrag(e) {
     if (!pointers.has(e.pointerId)) return;
 
-    const moved = pointerStart
-        ? Math.hypot(
-            e.clientX - pointerStart.x,
-            e.clientY - pointerStart.y
-        ) > 5
-        : true;
-
-    const wasSinglePointer = pointers.size === 1;
+    const shouldClick =
+        pointers.size === 1 &&
+        gesture &&
+        !gesture.multi &&
+        !gesture.moved &&
+        gesture.pointerId === e.pointerId &&
+        e.type === "pointerup";
 
     pointers.delete(e.pointerId);
 
@@ -266,35 +280,29 @@ export function stopDrag(e) {
         drag.active = false;
         lastPinchDistance = null;
 
-        if (wasSinglePointer && !moved) {
+        if (shouldClick) {
             handleMapClick(e);
         }
 
-        pointerStart = null;
-    } else {
-        pointerStart = null;
-        lastPinchDistance = null;
-
-        const remaining = [...pointers.values()][0];
-
-        drag.lastX = remaining.x;
-        drag.lastY = remaining.y;
+        gesture = null;
     }
 }
 
-function zoomAt(mouseX, mouseY, zoomIn) {
-    const halfWidth  = window.innerWidth  / 2;
+function zoomAt(mouseX, mouseY, zoomFactor) {
+    const halfWidth = window.innerWidth / 2;
     const halfHeight = window.innerHeight / 2;
 
     const oldScale = getScale();
-    const mapX = camera.x + (mouseX - halfWidth)  / oldScale;
+
+    const mapX = camera.x + (mouseX - halfWidth) / oldScale;
     const mapY = camera.y + (mouseY - halfHeight) / oldScale;
 
-    camera.zoom *= zoomIn ? ZOOM_STEP : 1 / ZOOM_STEP;
+    camera.zoom *= zoomFactor;
     limitZoom();
 
     const newScale = getScale();
-    camera.x = mapX - (mouseX - halfWidth)  / newScale;
+
+    camera.x = mapX - (mouseX - halfWidth) / newScale;
     camera.y = mapY - (mouseY - halfHeight) / newScale;
 
     limitCamera();
@@ -305,7 +313,12 @@ export function handleWheel(e) {
     e.preventDefault();
 
     const rect = canvas.getBoundingClientRect();
-    zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0);
+
+    zoomAt(
+        e.clientX - rect.left,
+        e.clientY - rect.top,
+        e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP
+    );
 }
 
 function drawWrappedText(text, x, y, maxWidth, lineHeight) {
