@@ -218,7 +218,7 @@ export function moveDrag(e) {
 
             const zoomFactor = Math.pow(
                 distance / lastPinchDistance,
-                0.5
+                0.7
             );
 
             zoomAt(centerX, centerY, zoomFactor);
@@ -266,13 +266,22 @@ function handleMapClick(e) {
 export function stopDrag(e) {
     if (!pointers.has(e.pointerId)) return;
 
-    const shouldClick =
+    let shouldClick = false;
+
+    if (
+        e.type === "pointerup" &&
         pointers.size === 1 &&
         gesture &&
         !gesture.multi &&
-        !gesture.moved &&
-        gesture.pointerId === e.pointerId &&
-        e.type === "pointerup";
+        gesture.pointerId === e.pointerId
+    ) {
+        const distance = Math.hypot(
+            e.clientX - gesture.startX,
+            e.clientY - gesture.startY
+        );
+
+        shouldClick = distance < 12;
+    }
 
     pointers.delete(e.pointerId);
 
