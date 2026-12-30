@@ -24,7 +24,7 @@ export function findClickedStop(mouseX, mouseY, camera, scale, width, height) {
                 mouseY - screenY
             );
 
-            if (distance <= 12) {
+            if (distance <= 18) {
                 return {
                     id,
                     ...stop,

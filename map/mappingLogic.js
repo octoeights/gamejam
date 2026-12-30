@@ -218,7 +218,7 @@ export function moveDrag(e) {
 
             const zoomFactor = Math.pow(
                 distance / lastPinchDistance,
-                0.7
+                0.9
             );
 
             zoomAt(centerX, centerY, zoomFactor);
@@ -256,8 +256,8 @@ function handleMapClick(e) {
         mouseY,
         camera,
         getScale(),
-        window.innerWidth,
-        window.innerHeight
+        rect.width,
+        rect.height
     );
 
     drawMap();
