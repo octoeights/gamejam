@@ -338,7 +338,7 @@ function drawPurchaseButton(x, y) {
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 14px Arial";
+    ctx.font = "bold 13px Arial";
     ctx.textAlign = "center";
 
     let text;
@@ -348,7 +348,7 @@ function drawPurchaseButton(x, y) {
     } else if (!available) {
         text = "Brak połączenia";
     } else if (gameState.money < price) {
-        text = "Za mało pieniędzy";
+        text = `Za mało pieniędzy (${price} zł)`;
     } else {
         text = `Kup za ${price} zł`;
     }
